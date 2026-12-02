@@ -51,31 +51,31 @@ scheme, starting with 2.0.0 to avoid confusion with internal projects.
 
 ## Linux
 
-- Chez Scheme 10.3.0 or later
+- Chez Scheme 10.4.1 or later
 - GCC, the GNU Compiler Collection
-- GNU make 4.4 or later
+- GNU make (4.4 or later to build in parallel with `make -j`)
 - GNU C++ compiler for libuv
 - cmake for libuv
-- libsystemd-dev and uuid-dev packages
+- libncurses-dev, libsystemd-dev, and uuid-dev packages
 - graphviz, texlive, texlive-latex-recommended, and texlive-latex-extra packages for building the documentation
 
 ## Mac
 
-- Chez Scheme 10.3.0 or later
+- Chez Scheme 10.4.1 or later
 - coreutils (install via [Homebrew](https://brew.sh): `brew install coreutils`)
 - cmake for libuv (install via [Homebrew](https://brew.sh): `brew install cmake`)
 - XCode Command Line Tools
 - dot (install via [Homebrew](https://brew.sh): `brew install graphviz`)
-- pdflatex (install via [Homebrew](https://brew.sh): `brew cask install mactex`)
-- Latin Modern fonts from LaTeX (can be installed with Font Book from a location like `/usr/local/texlive/2020/texmf-dist/fonts/opentype/public/lm`)
+- pdflatex (install via [Homebrew](https://brew.sh): `brew install --cask mactex`)
+- Latin Modern fonts from LaTeX (can be installed with Font Book from a location like `/Library/TeX/Root/texmf-dist/fonts/opentype/public/lm`)
 
 ## Windows
 
-- Chez Scheme 10.3.0 or later
+- Chez Scheme 10.4.1 or later
 - Cygwin or MinGW/MSYS with bash, git, graphviz, grep, perl, texlive,
   GNU make, etc.
 - cmake for libuv (https://cmake.org/)
-- Microsoft Visual Studio 2022, 2019, or 2017 with Visual C++
+- Microsoft Visual Studio 2026, 2022, 2019, or 2017 with Visual C++
 - Put scheme in PATH.
 
 # Stand-alone Swish Applications
@@ -102,10 +102,9 @@ For details about testing a Swish application, see:
 On Linux and macOS, you can deploy your application's executable and
 boot file.
 
-On Windows, your install should include the application's executable
-and boot file, `osi.dll`, `uv.dll`, `sqlite3.dll`, Chez Scheme's
-`csv964.dll` or the `csv*.dll` for the version you are using, and Microsoft's C Runtime Library
-`vcruntime140.dll`.
+On Windows, your install should include the application's executable and boot file,
+`osi.dll`, `uv.dll`, `sqlite3.dll`, Chez Scheme's `csv*.dll` for the version you are using
+(e.g., `csv1041.dll` for 10.4.1), and Microsoft's C Runtime Library `vcruntime140.dll`.
 
 You can define most applications entirely in Scheme, using the Swish libraries.
 If you need to integrate C code that relies on Swish exports, clone the Swish
