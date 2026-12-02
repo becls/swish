@@ -1,0 +1,61 @@
+# true && ../vs is used to force a subshell for mingw32-make
+C=true && ../vs arm64 cl /nologo /Ox /MD /W3 /Zi
+LD=true && ../vs arm64 link /nologo /nodefaultlib:libcmt /debug:full /libpath:"../../${BUILD}/bin" /libpath:"${SCHEME_LIBPATH}"
+OsiObj=osi.obj run.obj sha1.obj sqlite.obj arm64nt-jump.obj
+SystemLibs=rpcrt4.lib ole32.lib advapi32.lib User32.lib
+SwishLibs := ../../${BUILD}/bin/uv.dll ../../${BUILD}/bin/sqlite3.dll ../../${BUILD}/bin/osi.dll
+
+../../${BUILD}/bin/swish.exe: main.obj ../../${BUILD}/bin/uv.lib
+	${LD} /out:$@ /subsystem:console main.obj ${SystemLibs} uv.lib
+
+osi.obj run.obj: chezscheme-revision.include
+
+../../${BUILD}/bin/osi.dll: ${OsiObj} ../../${BUILD}/bin/uv.lib ../../${BUILD}/bin/sqlite3.lib
+	${LD} /dll /out:$@ ${OsiObj} ${SCHEME_LIB_PREFIX}.lib uv.lib sqlite3.lib
+
+%.obj: %.c osi.h swish.h ${UvInclude}
+	$C /DSCHEME_LIB=${SCHEME_LIB_PREFIX} /I"${SCHEME_INCLUDE}" /I"${LIBUV_INCLUDE}" /I"${SQLITE_SRCPATH}" /c $<
+
+sqlite3.obj: ${SQLITE_SRCPATH}/sqlite3.h ${SQLITE_SRCPATH}/sqlite3.c
+	$C /DSQLITE_API=__declspec\(dllexport\) /DSQLITE_THREADSAFE=2 /DSQLITE_OMIT_DESERIALIZE /DSQLITE_USE_URI=1 /I"${SQLITE_SRCPATH}" /c "${SQLITE_SRCPATH}"/sqlite3.c
+
+../../${BUILD}/bin/sqlite3.dll ../../${BUILD}/bin/sqlite3.lib: sqlite3.obj
+	${LD} /dll /out:../../${BUILD}/bin/sqlite3.dll sqlite3.obj
+
+${UvLib}/uv.dll: Mf-arm64nt
+	cd ../../libuv && rm -rf build && mkdir build && cd build && ../../src/vs arm64 cmake -A ARM64 ..
+	true && ../vs arm64 cmake --build ../../libuv/build --config Release --target uv
+
+../../${BUILD}/bin/uv.dll ../../${BUILD}/bin/uv.lib: ${UvLib}/uv.dll ${UvLib}/uv.lib | build-dirs
+	cp -f ${UvLib}/uv.{dll,exp,lib} ../../${BUILD}/bin
+
+io-constants.exe: io-constants.c ${UvInclude}
+	$C /I"${LIBUV_INCLUDE}" io-constants.c
+
+SHLIBTEST := shlibtest.dll
+${SHLIBTEST}: shlibtest.c ${SwishLibs}
+	$C -c $< /I"${LIBUV_INCLUDE}" /I"${SCHEME_INCLUDE}" /I"${SWISH_INCLUDE}"
+	${LD} /dll /out:$@ shlibtest.obj ${SCHEME_LIB_PREFIX}.lib uv.lib osi.lib
+
+TESTREQUEST := test-request.dll
+${TESTREQUEST}: test-request.c ${SwishLibs}
+	$C -c $< /I"${LIBUV_INCLUDE}" /I"${SCHEME_INCLUDE}" /I"${SWISH_INCLUDE}"
+	${LD} /dll /out:$@ test-request.obj ${SCHEME_LIB_PREFIX}.lib uv.lib osi.lib
+
+arm64nt-jump.obj: arm64nt-jump.asm
+	true && ../vs arm64 armasm64 -nologo -o $@ $<
+
+platform-clean:
+	rm -f ../../${BUILD}/bin/osi.{dll,exp,ilk,lib,pdb} osi.obj sqlite.obj io-constants.{exe,obj}
+	rm -f ../../${BUILD}/bin/sqlite3.{dll,exp,ilk,lib,pdb}
+	rm -f ../../${BUILD}/bin/uv.{dll,exp,lib}
+	rm -f ../../${BUILD}/bin/swish.{exe,exp,ilk,lib,pdb}
+	rm -f io-constants.{exe,ilk,obj,pdb}
+	rm -f sha1.obj arm64nt-jump.obj
+	rm -f shlibtest.{dll,exp,ilk,lib,pdb}
+	rm -f test-request.{dll,exp,ilk,lib,pdb}
+	rm -f {main,osi,run,sqlite}.obj
+	rm -f vc140.pdb
+
+pristine: clean
+	rm -rf sqlite3.obj ../../libuv/build

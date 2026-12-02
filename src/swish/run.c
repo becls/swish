@@ -183,7 +183,7 @@ static void scheme_init(int argc, const char* argv[], void (*custom_init)(void))
 }
 
 static int swish_start(int argc, const char* argv[]) {
-  if (setjmp(g_exit.buf) == 0) {
+  if (SWISH_SETJMP(g_exit.buf) == 0) {
     g_exit.initialized = 1;
     g_exit.status = Sscheme_start(argc, argv);
   }

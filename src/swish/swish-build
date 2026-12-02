@@ -305,7 +305,7 @@
 (define (platform-boot-file output-fn)
   (string-append
     (case (machine-type)
-      [(a6nt i3nt ta6nt ti3nt)
+      [(a6nt arm64nt i3nt ta6nt tarm64nt ti3nt)
        ;; On WIN32, Swish strips the .exe extension when looking for the boot
        ;; file, as Chez Scheme does, so we strip .exe when creating the file.
        (if (string-ci=? "exe" (path-extension output-fn))
