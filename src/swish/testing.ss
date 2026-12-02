@@ -130,19 +130,11 @@
       (match err
         [`(catch ,reason ,_) reason]
         [,_ err]))
-    (meta-cond
-     [(call-with-values scheme-version-number (lambda (maj min sub) (or (> maj 9) (and (= maj 9) (> min 6)))))
-      (match (condition-irritants reason)
-        [(,_arg-count ,@proc) 'ok]
-        [(,_arg-count ,x)
-         (guard (eq? proc (procedure-name x)))
-         'ok])]
-     [else
-      (match (condition-irritants reason)
-        [(,@proc) 'ok]
-        [(,x)
-         (guard (eq? proc (procedure-name x)))
-         'ok])])
+    (match (condition-irritants reason)
+      [(,_arg-count ,@proc) 'ok]
+      [(,_arg-count ,x)
+       (guard (eq? proc (procedure-name x)))
+       'ok])
     (match-let*
      ([,@arg-count-err-msg (condition-message reason)])
      #t))
