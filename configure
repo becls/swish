@@ -317,7 +317,7 @@ else
   SCHEME_LIBPATH="$(dirname "${PETITE_BOOT}")"
 fi
 
-# In cygwin, this is already a Windows path as needed by Mf-a6nt and Mf-i3nt.
+# In cygwin, this is already a Windows path as needed by Mf-a6nt, Mf-arm64nt, and Mf-i3nt.
 SchemeInclude="$(dirname "${PETITE_BOOT}")"
 
 check_missing() {
