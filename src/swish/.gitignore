@@ -1,5 +1,6 @@
 /Makefile
 /Mf-config
+/arm64nt-jump.obj
 /chezscheme-revision.include
 /internal-testing.so
 /io-constants
@@ -34,6 +35,7 @@
 /swish-revision.include
 /swish-version.include
 /swish-version.mk
+/swish-version.tmp-include
 /swish_kernel.o
 /test-request.dll
 /test-request.dylib

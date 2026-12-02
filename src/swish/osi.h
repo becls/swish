@@ -44,11 +44,26 @@ typedef struct {
 
 // Internal
 typedef struct {
+#if defined(_MSC_VER) && defined(_M_ARM64)
+  unsigned __int64 buf[22]; // x18-x30, sp, d8-d15; see arm64nt-jump.asm
+#else
   jmp_buf buf;
+#endif
   int initialized;
   int status;
   int force;
 } jmp_t;
+
+#if defined(_MSC_VER) && defined(_M_ARM64)
+// MSVC's longjmp unwinds through Chez Scheme frames, which lack unwind info.
+int swish_setjmp(void* buf);
+__declspec(noreturn) void swish_longjmp(void* buf, int v);
+#define SWISH_SETJMP(buf) swish_setjmp(buf)
+#define SWISH_LONGJMP(buf, v) swish_longjmp(buf, v)
+#else
+#define SWISH_SETJMP(buf) setjmp(buf)
+#define SWISH_LONGJMP(buf, v) longjmp(buf, v)
+#endif
 
 EXPORT jmp_t g_exit;
 EXPORT int g_is_service;

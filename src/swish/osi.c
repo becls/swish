@@ -831,7 +831,7 @@ void osi_exit(int status) {
   g_exit.force = uv_loop_close(osi_loop);
   if (g_exit.initialized) {
     g_exit.status = status;
-    longjmp(g_exit.buf, -1);
+    SWISH_LONGJMP(g_exit.buf, -1);
   }
   _exit(status);
 }
