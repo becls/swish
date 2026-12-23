@@ -857,7 +857,7 @@ HTML. The transformation, $H$, is described below:
   \code{\var{number}} & \var{number}\\
   \code{(begin \var{pattern} \etc)} & $H(\var{pattern})$\etc\\
   \code{(cdata \var{string} \etc)} &
-  \code{[!CDATA[\var{string}$\etc$]]}\\
+  \code{<![CDATA[\var{string}$\etc$]]>}\\
   \code{(html5 \opt{(@ \var{attr} \etc)} \var{pattern} \etc)} &
   \code{<!DOCTYPE html><html $A(\var{attr})$ $\etc$>$H(\var{pattern})\etc$</html>}\\
   \code{(raw \var{string} \etc)} & \var{string}$\etc$\\
@@ -875,12 +875,15 @@ HTML. The transformation, $H$, is described below:
 
 $E$ denotes the \code{html:encode} function.
 
+For the \code{cdata} tag, each occurrence of \code{]]>} in the concatenated
+strings is split across two CDATA sections so that it does not end the data.
+
 For the \code{html5} tag, if there is no \var{attr} with \code{lang} as its key,
 then $H$ acts as if the \var{attr} \code{(lang "en")} were specified.
 
 A \var{void-tag} is one of \code{area}, \code{base}, \code{br},
-\code{col}, \code{embed}, \code{hr}, \code{img},
-\code{input}, \code{keygen}, \code{link}, \code{menuitem},
+\code{col}, \code{command}, \code{embed}, \code{hr}, \code{img},
+\code{input}, \code{keygen}, \code{link},
 \code{meta}, \code{param}, \code{source}, \code{track}, or
 \code{wbr}. A \var{tag} is any other symbol.
 

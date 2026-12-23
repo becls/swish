@@ -53,9 +53,8 @@
          (write-patterns patterns op)]
         [(cdata . ,strings)
          (guard (list? strings))
-         (display-string "[!CDATA[" op)
-         (write-strings strings op x)
-         (display-string "]]" op)]
+         (unless (andmap string? strings) (bad-arg 'html->string x))
+         (write-cdata (apply string-append strings) op)]
         [(raw . ,strings)
          (guard (list? strings))
          (write-strings strings op x)]
@@ -99,6 +98,19 @@
         (unless (string? s) (bad-arg 'html->string x))
         (display-string s op))
       (write-strings (cdr strings) op x)))
+
+  (define (write-cdata s op)
+    (display-string "<![CDATA[" op)
+    (do ([i 0 (fx+ i 1)]) ((fx= i (string-length s)))
+      (let ([c (string-ref s i)])
+        ;; Split "]]>" across two sections so that it does not end the data.
+        (when (and (char=? c #\>)
+                   (fx>= i 2)
+                   (char=? (string-ref s (fx- i 1)) #\])
+                   (char=? (string-ref s (fx- i 2)) #\]))
+          (display-string "]]><![CDATA[" op))
+        (write-char c op)))
+    (display-string "]]>" op))
 
   (define (tag->string op x tag attrs patterns)
     (unless (list? attrs) (bad-arg 'html->string x))
