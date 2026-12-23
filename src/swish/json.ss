@@ -398,10 +398,7 @@
        [(and strict? (not clean?))
         (unexpected-str '|object key| str ip)]
        [else
-        (let ([sym (string->symbol str)])
-          (when (memq sym '(true false null))
-            (unexpected-str '|object key| str ip))
-          sym)])))
+        (string->symbol str)])))
 
   (define (read-identifier chars ip op json5? extended? inflate-symbol)
     (define strict? (not extended?))

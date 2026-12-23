@@ -356,15 +356,15 @@
               [one1 "numerals"]
               [_$_ "multiple symbols"]
               [$_$hello123world_$_ "mixed"])])
-    ("{ true : 1 }"                     ; unquoted key, cannot be true
+    ("{ true : 1 }"                     ; unquoted key, reserved word true
      [json ,(err #(json:unexpected |object key| #\t 2 ,_))]
-     [json5 ,(err #(json:unexpected |object key| true 2 ,_))])
-    ("{ false : 2 }"                   ; unquoted key, cannot be false
+     [json5 ,(json:make-object [true 1])])
+    ("{ false : 2 }"                   ; unquoted key, reserved word false
      [json ,(err #(json:unexpected |object key| #\f 2 ,_))]
-     [json5 ,(err #(json:unexpected |object key| false 2 ,_))])
-    ("{ null : 3 }"                     ; unquoted key, cannot be null
+     [json5 ,(json:make-object [false 2])])
+    ("{ null : 3 }"                     ; unquoted key, reserved word null
      [json ,(err #(json:unexpected |object key| #\n 2 ,_))]
-     [json5 ,(err #(json:unexpected |object key| null 2 ,_))])
+     [json5 ,(json:make-object [null 3])])
 
     ("{ \\u0061bc: 1 }" ; unquoted key, first character Unicode escaped
      [json ,(err #(json:unexpected |object key| #\\ 2 ,_))]
