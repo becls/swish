@@ -393,7 +393,7 @@
            [(eq-hashtable-ref current key #f)]
            [else (errorf 'default-timeout "unrecognized timeout ~s" key)])]
          [(key val)
-          (arg-check default-timeout
+          (arg-check 'default-timeout
             [key symbol?]
             [val
              (lambda (x)
