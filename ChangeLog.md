@@ -1,5 +1,40 @@
 # Change Log
 
+## Unreleased
+
+### Breaking Changes
+
+* Changed the default `content` of `http:respond` to the empty bytevector, which sends
+  `Content-Length: 0` for statuses that allow a body. Use `#f` to omit the header, e.g.,
+  when specifying `Content-Length` or `Transfer-Encoding` or when writing the body
+  separately.
+
+### New
+
+* Added support for Windows on Arm64 (`arm64nt`).
+
+### Bug Fixes
+
+* Fixed `http:configure-file-server` and `http:add-file-server` to use the
+  `media-type-handler` option when specified. Previously, they ignored it.
+* Fixed `html->string` to write `cdata` as `<![CDATA[...]]>` and to split `]]>` in the
+  data across two sections.
+* Fixed JSON5 reader to allow `true`, `false`, and `null` as unquoted object keys.
+* Fixed HTTP static files to reject methods other than `GET` even when the file is cached.
+* Fixed `http:respond-file` to report an error, typically with status 500, when the file
+  cannot be opened or its media type cannot be determined.
+* Fixed `http:call-with-form` to check that `files` is a list.
+* Fixed `profile-me-as` to return void when not profiling.
+* Fixed the `default-timeout` error message for invalid arguments.
+* Fixed an infinite loop when building with `make -j`.
+* Fixed `make` to retry after a failed or interrupted update of revision information.
+
+### Updates
+
+* Recommend Chez Scheme 10.4.1 or later.
+* Updated documentation to match the code.
+* Updated CI runners and added configurations, including Arm64 Linux and Windows.
+
 ## 2026-11-05 Version 3.0.0 (Stable)
 
 ### Breaking Changes
