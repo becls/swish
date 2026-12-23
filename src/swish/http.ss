@@ -85,6 +85,8 @@
          (define (install-params options)
            (param (options-name param options)) ...))]))
 
+  (define (default-media-type-handler ext) #f)
+
   (define-process-parameter-options http:options install-options
     [file-search-extensions
      (default '(".html"))
@@ -96,7 +98,7 @@
      (default 1048576)
      (must-be fixnum? fxpositive?)]
     [media-type-handler
-     (default (lambda (ext) #f))
+     (default default-media-type-handler)
      (must-be procedure?)]
     [request-limit
      (default 8192)
@@ -123,11 +125,12 @@
      [(name port dir)
       (http:configure-file-server name port dir (http:options))]
      [(name port dir options)
-      (let ([mth (http:make-default-media-type-handler dir)])
-        (http:configure-server name port
-          (http:make-default-file-url-handler dir)
-          (http:options copy options
-            [media-type-handler mth])))]))
+      (http:configure-server name port
+        (http:make-default-file-url-handler dir)
+        (if (eq? (http:options media-type-handler options) default-media-type-handler)
+            (http:options copy options
+              [media-type-handler (http:make-default-media-type-handler dir)])
+            options))]))
 
   (define-syntax http:add-server
     (syntax-rules ()
@@ -287,12 +290,15 @@
         (on-exit (close-osi-port port)
           (let* ([n (get-file-size port)]
                  [bufsize (min n (ash 1 18))]
-                 [buffer (make-bytevector bufsize)])
+                 [buffer (make-bytevector bufsize)]
+                 ;; The media-type-handler may fail. Call it before sending
+                 ;; any output.
+                 [header (add-content-type filename header)])
             (http:write-status op status)
             (http:write-header op
               (add-content-length n
                 (add-cache-control "max-age=3600" ; 1 hour
-                  (add-content-type filename header))))
+                  header)))
             (let lp ([fp 0])
               (when (< fp n)
                 (let ([count (read-osi-port port buffer 0 bufsize fp)])
@@ -364,8 +370,15 @@
         [#(respond-file ,status ,header ,filename)
          (match ($state output)
            [ready
-            `#(reply #(ok ,(respond-file status header filename))
-                ,($state copy [output 'dirty]))]
+            (let ([opos (port-position op)])
+              (match (try (respond-file status header filename))
+                [`(catch ,_ ,e)
+                 `#(reply #(error ,e)
+                     ,(if (= opos (port-position op))
+                          state ; dispatcher can still report the error
+                          ($state copy [input 'close] [output 'dirty])))]
+                [,result
+                 `#(reply #(ok ,result) ,($state copy [output 'dirty]))]))]
            [dirty
             `#(reply #(error http-output-violation) ,state)])]
         [#(call-with-ports ,f)
@@ -421,15 +434,14 @@
   (define http:respond
     (case-lambda
      [(conn status header)
-      (unwrap
-       (gen-server:call conn `#(respond ,status ,header #f) (response-timeout)))]
+      (http:respond conn status header '#vu8())]
      [(conn status header content)
       (http:respond conn status header content (response-timeout))]
      [(conn status header content timeout)
-      (unless (bytevector? content)
+      (unless (or (not content) (bytevector? content))
         (bad-arg 'http:respond content))
       (let ([allow-body? (body-allowed? status)])
-        (when (and (not allow-body?) (> (bytevector-length content) 0))
+        (when (and content (not allow-body?) (> (bytevector-length content) 0))
           (throw `#(http-no-response-body-allowed ,status)))
         (unwrap
          (gen-server:call conn
@@ -455,7 +467,7 @@
         [header json:object?]
         [content-limit (lambda (x) (and (fixnum? x) (fx>= x 0)))]
         [file-limit (lambda (x) (and (fixnum? x) (fx>= x 0)))]
-        [files (lambda (ls) (and list? (andmap symbol? ls)))]
+        [files (lambda (ls) (and (list? ls) (andmap symbol? ls)))]
         [f procedure?]
         [timeout (lambda (x) (and (fixnum? x) (fx> x 0)))])
       (let* ([len (http:get-content-length header)]
@@ -539,6 +551,10 @@
       (exists (lambda (path) (ht:ref pages path #f)) paths))
     (define (make-static-file-handler path)
       (http:url-handler
+       (<request> open request (method))
+       (unless (eq? method 'GET)
+         (not-found conn)
+         (throw `#(http-invalid-method ,method ,(<request> path request))))
        (http:respond-file conn 200 '() path)))
     (define (start-evaluator abs-path cookie eval-file)
       (let ([me self])
@@ -566,7 +582,7 @@
     (define (handle-call msg from state)
       (match msg
         [#(get-handler ,request)
-         (<request> open request (method path original-path))
+         (<request> open request (path original-path))
          (let-values ([(paths redirect) (url->abs-paths path)])
            (match (lookup-handler ($state pages) paths)
              [#(loaded ,handler)
@@ -602,19 +618,12 @@
                                                  `#(loading ,abs-path ,pid
                                                      ,(list from)))])
                          ,cache-timeout)))]
-                 [(eq? method 'GET)
+                 [else
                   (let ([h (make-static-file-handler abs-path)])
                     `#(reply #(ok ,h)
                         ,($state copy* [pages (ht:set pages abs-path
                                                 `#(loaded ,h))])
-                        ,cache-timeout))]
-                 [else
-                  `#(reply
-                     #(ok ,(http:url-handler
-                            (not-found conn)
-                            (throw `#(http-invalid-method ,method ,path))))
-                     ,state
-                     ,cache-timeout)]))]))]
+                        ,cache-timeout))]))]))]
         [#(get-media-type ,ext)
          (let ([state (update-mime-types state)])
            (match (ht:ref ($state mime-types) ext #f)
