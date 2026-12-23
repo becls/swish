@@ -59,7 +59,7 @@
                #'(void)))]))]
    [else
     (define-syntax profile-me (identifier-syntax void))
-    (define-syntax profile-me-as (syntax-rules () [(_ id) void]))])
+    (define-syntax profile-me-as (syntax-rules () [(_ id) (void)]))])
 
   ;; strip source annotations to exclude from profile report
   (define-syntax (profile-omit x)
