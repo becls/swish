@@ -20,7 +20,12 @@ unsafe.ss.dep: unsafe.ss
 ready:: | ${SETUP}
 ready:: io-constants.ss unsafe.ss.dep ${SwishLibs}
 
+# The %.include rule below runs $(MAKE) NESTED=yes. With make -j, more than one of
+# these can run at the same time. They must not include generated makefiles, or
+# else each one tries to rebuild them via the same temporary files.
+ifneq (yes,${NESTED})
 -include unsafe.ss.dep
+endif
 
 submodules:
 	@if cd ../.. && git submodule status --recursive | grep -q '^[^ ]'; then \
@@ -37,11 +42,12 @@ build-dirs:
 
 all: ready ${SYNC} ${CORE} ${AUXLIB} ${REMINDERS}
 
+# Update $@ last. If the nested make fails, the next make must try again.
 %.include: %.tmp-include
 	@if cmp --quiet "$@" "$<"; then \
 	  rm "$<"; \
 	else \
-	  mv "$<" "$@"; $(MAKE) $@-changed; echo "$@ changed"; \
+	  $(MAKE) NESTED=yes $@-changed && mv "$<" "$@" && echo "$@ changed"; \
 	fi
 
 .PHONY: swish-revision.include-changed swish-version.include-changed chezscheme-revision.include-changed
@@ -56,6 +62,8 @@ chezscheme-revision.include-changed:
 	rm -f scheme_aux.h
 	$(MAKE) scheme_aux.h
 
+# Always regenerate these, since a failed make may leave them behind.
+.PHONY: swish-revision.tmp-include swish-version.tmp-include chezscheme-revision.tmp-include
 swish-revision.tmp-include:
 	@git describe --always --match none --abbrev=40 --dirty > "$@"
 
@@ -133,7 +141,9 @@ clean: platform-clean
 swish-version.mk: swish-version.include
 	sed 's/^/SWISH_VERSION:=/' < $< > $@
 
+ifneq (yes,${NESTED})
 -include swish-version.mk
+endif
 
 install-check: swish-version.mk
 ifeq (,${SWISH_VERSION})

@@ -355,6 +355,10 @@
      (test "GET /static/ok.txt HTTP/1.1\r\nConnection: close\r\n\r\n")]
     ["HTTP/1.1 200 \r\nContent-Length: 3\r\nCache-Control: max-age=3600\r\n\r\nok\n"
      (test "GET /static/ok.txt HTTP/1.1\nConnection: close\n\n")]
+    ;; check method even when the static file is cached
+    [`(<result> [reason #(http-invalid-method PUT "/static/ok.txt")] [output ,output])
+     (guard (starts-with? output "HTTP/1.1 404 \r\n"))
+     (test-error&output "PUT /static/ok.txt HTTP/1.1\r\n\r\n")]
     ["HTTP/1.1 200 \r\nContent-Length: 36\r\nCache-Control: max-age=3600\r\nContent-Type: text/html\r\n\r\n<html><body><p>ok</p></body></html>\n"
      (test "GET /static/ok.html HTTP/1.1\nConnection: close\n\n")]
 
@@ -749,6 +753,10 @@
     [#(EXIT #(bad-arg http:get-param 0))
      (catch (http:get-param 0 params))]
     ["1" (http:get-param "val" params)]
+    [#(EXIT #(bad-arg http:call-with-form not-a-list))
+     (catch (http:call-with-form #f header 0 0 'not-a-list values))]
+    [#(EXIT #(bad-arg http:call-with-form ("not-a-symbol")))
+     (catch (http:call-with-form #f header 0 0 '("not-a-symbol") values))]
     ["%E9%9D%A2%E6%9D%A1" (http:percent-encode "面条")]
     ["%00%01%02%03%04%05%06%07%08%09%0A%0B%0C%0D%0E%0F%10%11%12%13%14%15%16%17%18%19%1A%1B%1C%1D%1E%1F%20%21%22%23%24%25%26%27%28%29%2A%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%7F%C2%80%C2%81%C2%82%C2%83%C2%84%C2%85%C2%86%C2%87%C2%88%C2%89%C2%8A%C2%8B%C2%8C%C2%8D%C2%8E%C2%8F%C2%90%C2%91%C2%92%C2%93%C2%94%C2%95%C2%96%C2%97%C2%98%C2%99%C2%9A%C2%9B%C2%9C%C2%9D%C2%9E%C2%9F%C2%A0%C2%A1%C2%A2%C2%A3%C2%A4%C2%A5%C2%A6%C2%A7%C2%A8%C2%A9%C2%AA%C2%AB%C2%AC%C2%AD%C2%AE%C2%AF%C2%B0%C2%B1%C2%B2%C2%B3%C2%B4%C2%B5%C2%B6%C2%B7%C2%B8%C2%B9%C2%BA%C2%BB%C2%BC%C2%BD%C2%BE%C2%BF%C3%80%C3%81%C3%82%C3%83%C3%84%C3%85%C3%86%C3%87%C3%88%C3%89%C3%8A%C3%8B%C3%8C%C3%8D%C3%8E%C3%8F%C3%90%C3%91%C3%92%C3%93%C3%94%C3%95%C3%96%C3%97%C3%98%C3%99%C3%9A%C3%9B%C3%9C%C3%9D%C3%9E%C3%9F%C3%A0%C3%A1%C3%A2%C3%A3%C3%A4%C3%A5%C3%A6%C3%A7%C3%A8%C3%A9%C3%AA%C3%AB%C3%AC%C3%AD%C3%AE%C3%AF%C3%B0%C3%B1%C3%B2%C3%B3%C3%B4%C3%B5%C3%B6%C3%B7%C3%B8%C3%B9%C3%BA%C3%BB%C3%BC%C3%BD%C3%BE%C3%BF"
      (http:percent-encode
@@ -849,7 +857,11 @@
            ["/case2"
             (http:respond conn status '() '#vu8())]
            ["/case3"
-            (http:respond conn status '() (string->utf8 "ok"))])))))
+            (http:respond conn status '() (string->utf8 "ok"))]
+           ["/case4"
+            (http:respond conn status '() #f)]
+           ["/case5"
+            (http:respond conn status '() #f 1000)])))))
   (capture-events)
   (let ()
     (define (build-case case status)
@@ -863,18 +875,63 @@
         (format "HTTP/1.1 ~a \r\nContent-Length: ~a\r\nCache-Control: no-cache\r\n\r\n~a"
           status (string-length str) str)]))
 
-    (assert (equal? (test (build-case 1 200)) (build-result 200)))
+    (assert (equal? (test (build-case 1 200)) (build-result 200 "")))
     (assert (equal? (test (build-case 2 200)) (build-result 200 "")))
     (assert (equal? (test (build-case 3 200)) (build-result 200 "ok")))
+    (assert (equal? (test (build-case 4 200)) (build-result 200)))
+    (assert (equal? (test (build-case 5 200)) (build-result 200)))
+    ;; default content includes Content-Length, so the connection can be reused
+    (assert (equal? (test (string-append
+                           "GET /case1?status=200 HTTP/1.1\r\n\r\n"
+                           (build-case 3 200)))
+              (string-append (build-result 200 "") (build-result 200 "ok"))))
     (for-each
      (lambda (status)
        (assert (equal? (test (build-case 1 status)) (build-result status)))
        (assert (equal? (test (build-case 2 status)) (build-result status)))
+       (assert (equal? (test (build-case 4 status)) (build-result status)))
        (match (test-error&output (build-case 3 status))
          [`(<result> [reason #(http-no-response-body-allowed ,@status)]
              [output ,@internal-server-error])
           'ok]))
      '(100 101 199 204 304))))
+
+(http-mat respond-file-errors ()
+  (write-web-mats)
+  (let ([ok.txt (path-combine (web-dir) "static" "ok.txt")]
+        [missing (path-combine (web-dir) "static" "missing.txt")]
+        ;; bad-key comes last so that it is not detected until after the
+        ;; status line has been written
+        [bad-header '(("Content-Type" . "text/plain")
+                      ("Cache-Control" . "no-cache")
+                      (bad-key . "value"))])
+    (supervisor:start&link 'http-sup 'one-for-all 0 1
+      (http:configure-server #f 0
+        (http:url-handler
+         (match (<request> path request)
+           ["/missing" (http:respond-file conn 200 '() missing)]
+           ["/recover"
+            (match (catch (http:respond-file conn 200 '() missing))
+              [#(EXIT #(io-error ,_ ,_ ,_))
+               (http:respond conn 404 '() (string->utf8 "gone"))])]
+           ["/partial" (http:respond-file conn 200 bad-header ok.txt)]
+           ["/ignore-partial"
+            (match (catch (http:respond-file conn 200 bad-header ok.txt))
+              [#(EXIT #(bad-arg http:write-header ,_)) #t])]))))
+    (capture-events)
+    (match-let*
+     (;; no output yet, so the server can report the error
+      [`(<result> [reason #(io-error ,@missing ,_ ,_)] [output ,@internal-server-error])
+       (test-error&output "GET /missing HTTP/1.1\r\n\r\n")]
+      ;; or the handler can
+      ["HTTP/1.1 404 \r\nContent-Length: 4\r\nCache-Control: no-cache\r\n\r\ngone"
+       (test "GET /recover HTTP/1.1\r\nConnection: close\r\n\r\n")]
+      ;; after partial output, the connection must close
+      [`(<result> [reason #(bad-arg http:write-header ,_)])
+       (test-error&output "GET /partial HTTP/1.1\r\n\r\n")]
+      [`(<result> [reason normal])
+       (test-error&output "GET /ignore-partial HTTP/1.1\r\n\r\n")])
+     'ok)))
 
 (http-mat mime-types ()
   (start-default-file-server)
@@ -884,7 +941,8 @@
     (rename-path mime-types mime-types.bak)
     (on-exit (rename-path mime-types.bak mime-types)
       ;; no mime-types file; http-cache crashes; next request will restart
-      (utf8->string (simple-get "/static/ok.html"))
+      (match-let* ([,@internal-server-error (utf8->string (simple-get "/static/ok.html"))])
+        'ok)
       (let ([pid (get-cache)])
         (receive (after 1000 (throw 'timeout-waiting-for-cache-to-fail))
           [`(<gen-server-terminating> [pid ,@pid]
@@ -896,7 +954,8 @@
         '(("css" . "text/css")
           (invalid mime type expression)
           ("html" . "text/html")))
-      (utf8->string (simple-get "/static/ok.html"))
+      (match-let* ([,@internal-server-error (utf8->string (simple-get "/static/ok.html"))])
+        'ok)
       (let ([pid (get-cache)])
         (receive (after 1000 (throw 'timeout-waiting-for-cache-to-fail))
           [`(<gen-server-terminating> [pid ,@pid]
@@ -907,6 +966,21 @@
   (match-let*
    (["HTTP/1.1 200 \r\nContent-Length: 36\r\nCache-Control: max-age=3600\r\nContent-Type: text/html\r\n\r\n<html><body><p>ok</p></body></html>\n"
      (utf8->string (simple-get "/static/ok.html"))])
+   'ok))
+
+(http-mat media-type-handler ()
+  ;; the media-type-handler option overrides the mime-types file
+  (write-web-mats)
+  (supervisor:start&link 'http-sup 'one-for-all 0 1
+    (http:configure-file-server #f 0 (web-dir)
+      (http:options
+       [media-type-handler
+        (lambda (ext) (and (string=? ext "html") "text/custom"))])))
+  (match-let*
+   (["HTTP/1.1 200 \r\nContent-Length: 36\r\nCache-Control: max-age=3600\r\nContent-Type: text/custom\r\n\r\n<html><body><p>ok</p></body></html>\n"
+     (utf8->string (simple-get "/static/ok.html"))]
+    ["HTTP/1.1 200 \r\nContent-Length: 3\r\nCache-Control: max-age=3600\r\n\r\nok\n"
+     (utf8->string (simple-get "/static/ok.txt"))])
    'ok))
 
 (http-mat cache-including ()
@@ -1284,8 +1358,8 @@
 
   ;; Order matters here.
   (match-let*
-   ([,bad400 "HTTP/1.1 400 \r\nCache-Control: no-cache\r\n\r\n"]
-    [,bad426 "HTTP/1.1 426 \r\nCache-Control: no-cache\r\nSec-WebSocket-Version: 13\r\n\r\n"]
+   ([,bad400 "HTTP/1.1 400 \r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n"]
+    [,bad426 "HTTP/1.1 426 \r\nContent-Length: 0\r\nCache-Control: no-cache\r\nSec-WebSocket-Version: 13\r\n\r\n"]
     [`(<result> [reason #(websocket-invalid-method POST)] [output ,@bad400])
      (test-error&output "POST / HTTP/1.1\r\n\r\n")]
     [,hdr '()]

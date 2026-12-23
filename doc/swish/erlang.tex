@@ -716,7 +716,9 @@ clause.  For the first pattern and guard that matches $v$, the
 expressions \var{b1} \var{b2} \etc{} are evaluated in the scope of its
 pattern variables. If $v$ fails to match all patterns, exception
 \code{\#(bad-match $v$ \var{src})} is raised, where \var{src} is the
-source location of the \code{match} clause if available.
+source location of the \code{match} form if available. When there is
+only one clause, \var{src} is instead the source location of the
+pattern or guard that failed.
 
 See Figure~\ref{fig:erlang-pattern-grammar} for the pattern grammar.
 
@@ -1200,8 +1202,8 @@ keyword indicate the number of \code{bad-arg} cases encountered.
 \returns{} see below
 
 If both arguments are supplied, \code{procedure/arity?} returns true if
-\var{obj} is a procedure that supports all of the argument counts specified by
-\var{mask}.
+\var{obj} is a procedure that supports at least one of the argument counts
+specified by \var{mask}.
 If only the \var{mask} is supplied, then \code{procedure/arity?}
 returns a procedure \code{(lambda (p) (procedure/arity? \var{mask} p))}
 suitable for use with \code{andmap} or \code{arg-check}, for example.
@@ -1325,7 +1327,7 @@ about the stack to textual output port \var{op}, which defaults to the current
 output port.
 
 \var{k} is a continuation, and \var{max-depth} is either the symbol
-\code{default} or a positive fixnum.
+\code{default}, a positive fixnum, or \code{\#f} for no limit.
 See \hyperlink{walk-stack}{\code{walk-stack}} for details on the
 \var{max-depth} argument.
 
@@ -1383,8 +1385,9 @@ The \var{handle-frame} procedure is called with four arguments:
 If \var{max-depth} is omitted or is the symbol \code{default}, then
 \code{walk-stack} uses the value of \code{walk-stack-max-depth} as
 \var{max-depth} and stops if it recognizes a \code{limit-stack} frame.
-If \var{max-depth} is specified explicitly, then \var{walk-stack}
-does not stop at \code{limit-stack} frames.
+If \var{max-depth} is specified explicitly, then \code{walk-stack}
+does not stop at \code{limit-stack} frames. An explicit \var{max-depth} must be
+a positive fixnum or \code{\#f}, which specifies no limit.
 If \code{walk-stack} reaches a depth of \var{max-depth}, it calls
 the optional \var{truncated} procedure with \var{base} and \var{depth}.
 Otherwise, \code{walk-stack} calls the \var{combine} procedure with four arguments:
@@ -1659,7 +1662,7 @@ so that a reference to \var{field} expands to \code{(\var{name} \var{field} $r$)
 where $r$ is the value of \var{instance}.
 If $r$ is not a tuple of type \var{name}, exception
 \code{\#(bad-tuple \var{name} $r$ \var{src})} is raised, where
-\var{src} is the source location of the \code{open} form if avalable.
+\var{src} is the source location of the \code{open} form if available.
 The \code{open} form is equivalent to the following, except that it
 checks the tuple type only once:
 \antipar\codebegin
@@ -1686,7 +1689,7 @@ each specified \var{field} is set to the associated \var{value}. If
 $r$ = \var{instance} is not a tuple of type \var{name}, exception
 \code{\#(bad-tuple \var{name} $r$ \var{src})} is raised, where
 \var{src} is the source location of the \code{copy} form if
-avalable.  \var{field} bindings may appear in any order.
+available.  \var{field} bindings may appear in any order.
 
 % ----------------------------------------------------------------------------
 \index{tuple!copy*@\code{copy*}}
@@ -1700,7 +1703,7 @@ The \code{copy*} form is like \code{copy} except that, within the \var{value} ex
 each specified \var{field} is bound to an identifier macro that returns the value of \var{instance.field}.
 If $r$ = \var{instance} is not a tuple of type \var{name}, exception
 \code{\#(bad-tuple \var{name} $r$ \var{src})} is raised, where
-\var{src} is the source location of the \code{copy*} form if avalable.
+\var{src} is the source location of the \code{copy*} form if available.
 The \code{copy*} form is equivalent to the following, except that it
 checks the tuple type only once:
 \antipar\codebegin
@@ -2857,6 +2860,8 @@ the Erlang queue module~\cite{queue-ref}.
 \end{procedure}
 \returns{} a queue without the first element of \var{q}
 
+If \var{q} is empty, exception \code{empty} is raised.
+
 % ----------------------------------------------------------------------------
 \defineentry{queue:empty}
 \begin{syntax}
@@ -2877,6 +2882,8 @@ the Erlang queue module~\cite{queue-ref}.
   \code{(queue:get \var{q})}
 \end{procedure}
 \returns{} the first element of \var{q}
+
+If \var{q} is empty, exception \code{empty} is raised.
 
 % ----------------------------------------------------------------------------
 \subsection{Hash Tables}
@@ -3183,8 +3190,9 @@ The \code{wrap-text} procedure writes the given \var{text} to the textual output
 port \var{op} after collapsing spaces that separate words. The first line is
 indented by \var{initial-indent} spaces. Subsequent lines are indented by
 \var{subsequent-indent} spaces. If possible, \code{wrap-text} breaks lines that
-would exceed \var{width}. Newlines and tabs are preserved, but tabs are
-treated as if they were the width of a single character.
+would exceed \var{width}, which does not include the indentation. Newlines and
+tabs are preserved, but tabs are treated as if they were the width of a single
+character.
 
 The \var{text} argument may be a string or a list of strings. If \var{text}
 is a list, it is treated as if it were the string obtained via \code{(join \var{text} \#{\textbackslash}space).}
@@ -3551,6 +3559,6 @@ or else the binding already in scope
 and the initial value of each \var{x$_j$} supplied by
 the corresponding \var{e$_j$}.
 Within \code{\var{body} \etc}, a call
-of the form \code{(\var{m} \var{name} (\var{id$_i$} \etc) \var{e$_j$} \etc)}
+of the form \code{(\var{m} \var{name} ([\var{id$_i$} \var{e$_i$}] \etc) \var{e$_j$} \etc)}
 can supply required values for each of the \var{x$_j$}
 along with new values for \var{id} \etc{} if needed.

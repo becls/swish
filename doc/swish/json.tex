@@ -90,6 +90,10 @@ The \code{json:extend-object} construct adds the \var{key} /
 or an unquoted expression \code{,\var{e}} that evaluates to a
 symbol. The resulting expression returns \var{ht}.
 
+If \var{e} evaluates to a non-symbol $k$, exception
+\code{\#(json:invalid-key $k$ \var{src})} is raised, where \var{src} is the
+source location of the form if available.
+
 \defineentry{json:make-object}
 \begin{syntax}
   \code{(json:make-object [\var{key} \var{value}] \etc)}
@@ -183,7 +187,7 @@ it calls \code{hashtable-set!} to set that key in the
 hashtable reached at that point.
 If any key along the way does not map to a hashtable,
 \code{json:set!} installs an empty hashtable at that key
-before proceding.
+before proceeding.
 If \var{path} is malformed at some point, \code{json:set!} may
 still mutate hashtables along the valid portion of the path
 before reporting an error.
@@ -206,7 +210,7 @@ it calls \code{hashtable-update!} to update that key in the
 hashtable reached at that point.
 If any key along the way does not map to a hashtable,
 \code{json:update!} installs an empty hashtable at that key
-before proceding.
+before proceeding.
 If \var{path} is malformed at some point, \code{json:update!} may
 still mutate hashtables along the valid portion of the path
 before reporting an error.
@@ -262,7 +266,7 @@ following options are supported:
 The following exceptions may be raised:
 \begin{itemize}
 \item \code{invalid-surrogate-pair}
-\item \code{\#(json:unexpected-input \var{context} \var{data} \var{input-position} \var{name})}
+\item \code{\#(json:unexpected \var{context} \var{data} \var{input-position} \var{name})}
 \end{itemize}
 
 \defineentry{json:write}
@@ -284,8 +288,9 @@ Scheme fixnums, bignums, and finite flonums may
 be used as numbers.
 
 When \var{indent} is a non-negative fixnum, the output is more
-readable by a human. List items and key/value pairs are indented on
-individual lines by the specified number of spaces. When \var{indent}
+readable by a human. List items and key/value pairs are written on
+individual lines. \var{indent} specifies the initial indentation level
+in spaces, and each level of nesting adds two spaces. When \var{indent}
 is 0, a newline is added to the end of the output. The default indent
 of \code{\#f} produces compact output.
 
@@ -310,11 +315,10 @@ used:
   The \var{custom-write} procedure is called with four arguments: the
   textual output port \var{op}, the Scheme object \var{x}, the current
   \var{indent} level, and a writer procedure \var{wr} that should be
-  used to write arbitrary Scheme objects. The \var{wr} procedure is
-  equivalent to
-  \code{(lambda (\var{op} \var{x} \var{indent})
-    (json:write \var{op} \var{x} \var{indent} (json:write-options
-      [custom-write \var{custom-write}])))}.
+  used to write arbitrary Scheme objects. The \var{wr} procedure takes
+  \var{op}, \var{x}, and \var{indent}. It behaves like \code{json:write}
+  with the \var{options} of the original call, except that it does not
+  add a newline to the end of the output when \var{indent} is 0.
 
   The default value of \var{custom-write} is \code{\#f}, which
   indicates that the \code{json:custom-write} process parameter is
@@ -501,6 +505,7 @@ A stack frame may contain the following keys:
 
 \begin{tabular}{lp{4.6in}}
   \code{type} & \code{"stack-frame"} \\
+  \code{description} & a string describing the stack frame \\
   \code{depth} & the depth of this frame \\
   \code{source} & if present, a source object for the return point \\
   \code{procedure-source} & if present, a source object for the procedure containing the return point \\

@@ -50,7 +50,13 @@ the order that fields appear in the definition. The order of evaluation for indi
 expressions of a particular field is unspecified.  This means that default expressions are
 generative. If this is not desirable, bind \var{default-expr} to a variable.
 
-\var{opt-name} is an identifier. The \var{key}s are distinct identifiers.
+\var{opt-name} is an identifier. The \var{key}s are distinct identifiers
+other than \code{copy}, \code{copy*}, and \code{is?}, which are reserved.
+
+Either the \code{required} clause or the \code{optional} clause may be
+omitted. If an optional \var{key} has no \code{default}, its default value is
+\code{\#f}. Default values are subject to any \code{must-be} and \code{filter}
+specifications.
 
 The \var{opt-name} macro supports
 \begin{itemize}

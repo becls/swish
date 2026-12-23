@@ -144,7 +144,7 @@ argument values and check constraints.
   \argrow{short}{a symbol of the form \sopt{x}, where \var{x} is a
     single character, see below}
   \argrow{long}{a symbol of the form \lopt{x}, where \var{x} is a string}
-  \argrow{type}{see Figure~\ref{fig:cli-types}}
+  \argrow{type}{see Table~\ref{tab:cli-types}}
   \argrow{help}{a string or list of strings that describes the
     argument}
   \argrow{conflicts}{a list of \code{<arg-spec>} names}
@@ -155,22 +155,23 @@ To specify \sopt{i} or \sopt{I} for \var{short}, use |\sopt{i}| and
 |\sopt{I}| respectively to prevent Chez Scheme from reading them as
 the complex number $0-1i$.
 
-\begin{figure}[H]
+\begin{table}[H]
 \begin{tabular}{lp{3.6in}}
   Type & Result \\ \hline
   \code{bool} & \code{\#t} \\
   \code{count} & a positive integer \\
   \code{(string \var{x})} & a string \\
   \code{(list \var{x})} & a list of one item \\
-  \code{(list \var{x} ...)} & a list of one or more items up to the
-  next argument \\
+  \code{(list \var{x} \etc)} & a list of the items up to the next
+  option; it may be empty for an argument with \var{short} or \var{long}
+  specified \\
   \code{(list . \var{x})} & a list of the rest of the arguments \\
   \hline
 \end{tabular}\par\medskip
 For each type where \var{x} is specified, \var{x} is a string that is
 used in the help display.
-\caption{Command-line argument types\label{fig:cli-types}}
-\end{figure}
+\caption{Command-line argument types\label{tab:cli-types}}
+\end{table}
 
 The \code{list} types can support multiple \var{x} arguments, for
 instance \code{(list "i1" "i2")} would specify a list of two
@@ -182,7 +183,7 @@ arguments.
   \altrow{\code{fit}}
 \end{grammar}
 
-When printing the help usage line, a \var{visiblility} of \code{show}
+When printing the help usage line, a \var{visibility} of \code{show}
 means the argument must be displayed. \code{hide} forces the argument
 to be hidden. \code{fit} displays the argument if it fits on the
 line.
@@ -195,9 +196,9 @@ line.
 \end{grammar}
 
 The \var{how} expands into input of the \code{format-spec} procedure
-according to Figure~\ref{fig:cli-usage-keywords}.
+according to Table~\ref{tab:cli-usage-keywords}.
 
-\begin{figure}[H]
+\begin{table}[H]
   \begin{tabular}{r l}
     Keyword & Expands into: \\
     \code{short} & \code{(opt (and short args))} \\
@@ -205,8 +206,8 @@ according to Figure~\ref{fig:cli-usage-keywords}.
     \code{opt} & \code{(opt (and (or short long) args))} \\
     \code{req} & \code{(req (and (or short long) args))}
   \end{tabular}
-  \caption{\code{cli-specs} \var{how} field\label{fig:cli-usage-keywords}}
-\end{figure}
+  \caption{\code{cli-specs} \var{how} field\label{tab:cli-usage-keywords}}
+\end{table}
 
 For options with \var{short} or \var{long} specified, \code{fit} and
 \code{opt} are the defaults. For other options, \code{show} and
@@ -246,9 +247,9 @@ form of the argument with its additional inputs. The second column
 renders the \code{<arg-spec>} \code{help} field and will automatically
 wrap if the \code{help-wrap-width} is exceeded.
 
-If an \var{args} hash table is specified, the specified value appended
-to the second column. This is useful for displaying default or current
-values.
+If an \var{args} hash table is specified, a string or list value is
+appended to the second column; other values are not displayed. This is
+useful for displaying default or current values.
 
 \defineentry{display-usage}
 \begin{procedure}
@@ -272,7 +273,7 @@ A \var{width} of \code{\#f} defaults the line width to
 \end{procedure}
 \returns{} a string
 
-The \code{format-spec} procedure is responsible rendering \var{spec}
+The \code{format-spec} procedure is responsible for rendering \var{spec}
 as a string as specified by \var{how}.  \code{format-spec} can display
 dashes in front of arguments, ellipses on list types, and brackets
 around optional arguments. A \var{how} of \code{\#f} defaults to the
@@ -298,7 +299,7 @@ around optional arguments. A \var{how} of \code{\#f} defaults to the
     \code{count} & \code{\#f}\\
     \code{(string \var{x})} & \str{x}\\
     \code{(list \var{x})} & \str{x}\\
-    \code{(list \var{x} ...)} & \str{x \etc}\\
+    \code{(list \var{x} \etc)} & \str{x \etc}\\
     \code{(list . \var{x})} & \str{x \etc}\\
     \hline
   \end{tabular}
@@ -376,7 +377,7 @@ The following table summarizes the parser's behavior.
   \code{(string \var{x})}
   & one
   & a string \\
-  \code{(list \var{$x_0$} \etc{} \var{$x_n$} ...)}
+  \code{(list \var{$x_0$} \etc{} \var{$x_n$} \etc)}
   & $n$ or more, up to the next option
   & a list of strings \\
   \code{(list \var{$x_0$} \etc{} \var{$x_n$} . \var{rest})}
@@ -391,7 +392,7 @@ accumulate parsing errors without necessarily generating exceptions.
 
 \begin{tupledef}{<arg-spec>}
   \argrow{name}{a symbol to use as the key of the output hash table}
-  \argrow{type}{see Figure~\ref{fig:cli-types}}
+  \argrow{type}{see Table~\ref{tab:cli-types}}
   \argrow{short}{\code{\#f} $|$ a character}
   \argrow{long}{\code{\#f} $|$ a string }
   \argrow{help}{a string or list of strings describing argument}

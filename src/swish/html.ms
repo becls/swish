@@ -42,10 +42,14 @@
     ["this" (html->string '(begin "this"))]
     ["this=1, that=-1"
      (html->string `(begin ,(void) "this=" (begin 1 ", that=") -1 ,(void)))]
-    ["[!CDATA[]]" (html->string '(cdata))]
-    ["[!CDATA[<this>]]" (html->string '(cdata "<this>"))]
-    ["[!CDATA[<this>=\"fun & games\"]]"
+    ["<![CDATA[]]>" (html->string '(cdata))]
+    ["<![CDATA[<this>]]>" (html->string '(cdata "<this>"))]
+    ["<![CDATA[<this>=\"fun & games\"]]>"
      (html->string '(cdata "<this>" "=" "\"fun & games\""))]
+    ["<![CDATA[]]]]><![CDATA[><b>]]>" (html->string '(cdata "]]><b>"))]
+    ["<![CDATA[a]]]]><![CDATA[>b]]]]]><![CDATA[>]]>"
+     (html->string '(cdata "a]" "]" ">b" "]]]>"))]
+    ["<![CDATA[]>]] >]]]>" (html->string '(cdata "]>]] >]"))]
     ["" (html->string '(raw))]
     ["<script></script>" (html->string '(script))]
     ["<script>one;two;</script>" (html->string '(script "one;" "two;"))]

@@ -74,7 +74,7 @@ TCP connection, the listener uses its supervisor to spawn and link a
 connection closes. The listener closes the associated output port when
 the dispatcher exits.
 
-Each \emph{dispacher} process spawns a \emph{connection}
+Each \emph{dispatcher} process spawns a \emph{connection}
 gen-server. The connection is responsible for reading and parsing
 requests in a timely manner.  A connection server reads from its input
 port until a CR LF occurs.  Well-formed input is converted to a
@@ -102,7 +102,10 @@ compiled into the Swish application.
 
 A \emph{URL handler}\index{URL handler} is a procedure that should
 return \code{\#t} when it processes a request, and \code{\#f}
-otherwise.
+otherwise. It may also return the value of \code{http:switch-protocol}.
+When the URL handler configured for the listener returns \code{\#f}, the
+dispatcher sends a response with status 404, raises exception
+\code{\#(http-file-not-found \var{path})}, and the connection is closed.
 
 To allow future extension without change to application code, the HTTP
 interface provides \code{http:url-handler} to define a handler which
@@ -139,7 +142,7 @@ created.
 
 A \emph{cache} gen-server stores URL handlers and provides a mapping
 from file extension to media type. It creates a directory watcher
-using \code{watch-directory} to invalidate the cache when anything in
+using \code{watch-path} to invalidate the cache when anything in
 the directory tree changes. It terminates after 5 minutes of
 inactivity.
 
@@ -149,6 +152,12 @@ The optional \code{media-type-handler} is configured via
 \code{mime-types} file of the configured directory. Each line of
 \code{mime-types} has the form
 \code{("\var{extension}"~.~"\var{Content-Type}")}.
+If the \code{mime-types} file is missing or invalid, a request that uses
+this handler to determine the media type fails with status 500.
+
+When a URL path without a trailing slash does not match a file but names a
+directory that contains an index file, e.g., \code{index.html}, the
+browser is redirected to the path with a trailing slash.
 
 \subsection{Dynamic Pages}\label{sec:dynamic-pages}
 
@@ -168,7 +177,9 @@ the absolute file path.
 The \code{file-transform} procedure returns \code{\#f} or a
 procedure. When it returns \code{\#f}, the URL is considered static
 and is sent directly over the connection using
-\code{http:respond-file}.
+\code{http:respond-file}. Static files support only the \code{GET}
+method. For any other method, the response has status 404, and exception
+\code{\#(http-invalid-method \var{method} \var{path})} is raised.
 
 When it returns a procedure, the cache starts an \emph{evaluator}
 process. The evaluator process calls the procedure with the cache's
@@ -283,8 +294,8 @@ used:
   in bytes of the first line of an HTTP request \\
 
   \code{request-timeout} & 30,000 & a positive fixnum; the maximum
-  number of milliseconds to wait to receive an HTTP request after
-  initial connection \\
+  number of milliseconds to wait to receive each HTTP request on a
+  connection \\
 
   \code{response-timeout} & 60,000 & a positive fixnum; the maximum
   number of milliseconds to allow the server to send a response \\
@@ -305,8 +316,9 @@ used:
   evaluator procedure or \code{\#f} (see \S\ref{sec:dynamic-pages}) \\
 
   \code{validate-path} & \code{http:valid-path?} & a predicate;
-  the server raises an exception if the \code{<request>} \var{path}
-  does not satisfy this predicate. \\
+  if the \code{<request>} \var{path} does not satisfy this predicate, the
+  server sends a response with status 404 and raises exception
+  \code{\#(http-invalid-path \var{path})} \\
 
 \end{tabular}
 
@@ -353,8 +365,7 @@ result of \code{(http:configure-file-server \var{arg} \etc)} to the
 The \code{http:make-default-file-url-handler} defines a URL handler
 that retrieves the cache responsible for the directory \var{dir}. It
 then looks up a URL handler from the cache for the given request. If
-found, it calls the handler and flushes the output port. Otherwise, it
-returns \code{\#f}.
+found, it calls the handler. Otherwise, it returns \code{\#f}.
 
 \defineentry{http:make-default-media-type-handler}
 \begin{procedure}
@@ -534,8 +545,9 @@ The \code{http:write-header} procedure writes the HTTP
 \var{header-alist} and trailing CR LF to the binary output port
 \var{op}.
 
-\var{header-alist} is an association list whose keys and values are
-strings. If any of its keys are not strings, exception
+\var{header-alist} is an association list whose keys are strings. Values
+are typically strings or numbers and are written as if by
+\code{display}. If any of its keys are not strings, exception
 \code{\#(bad-arg http:write-header \var{header-alist})} is raised.
 
 \defineentry{http:respond}
@@ -552,12 +564,17 @@ below. When \code{Cache-Control} is not present in \var{header-alist},
 it is added with value \code{no-cache}. When \var{content} is a
 bytevector, it is written. Then the output port is flushed.
 
-The default value of \var{content} is \code{\#f}, which specifies that
-the \code{Content-Length} header is not added. When \var{status} is
-100--199, 204, or 304, the \code{Content-Length} header is not added,
-and if \var{content} is a bytevector, it must be empty. Otherwise, the
-\code{Content-Length} header is added with the length of
-\var{content}.
+The default value of \var{content} is the empty bytevector. When
+\var{status} is 100--199, 204, or 304, the \code{Content-Length} header
+is not added, and if \var{content} is a bytevector, it must be
+empty. Otherwise, when \var{content} is a bytevector, the
+\code{Content-Length} header is added with the length of \var{content}.
+
+When \var{content} is \code{\#f}, the \code{Content-Length} header is
+not added. Use \code{\#f} when \var{header-alist} specifies the length or
+transfer encoding, or when the body is written separately, e.g., using
+\code{http:call-with-ports}. Otherwise, the client may wait for content
+until the connection closes.
 
 The default value of \var{timeout} is \code{(response-timeout)}.
 
@@ -857,7 +874,7 @@ HTML. The transformation, $H$, is described below:
   \code{\var{number}} & \var{number}\\
   \code{(begin \var{pattern} \etc)} & $H(\var{pattern})$\etc\\
   \code{(cdata \var{string} \etc)} &
-  \code{[!CDATA[\var{string}$\etc$]]}\\
+  \code{<![CDATA[\var{string}$\etc$]]>}\\
   \code{(html5 \opt{(@ \var{attr} \etc)} \var{pattern} \etc)} &
   \code{<!DOCTYPE html><html $A(\var{attr})$ $\etc$>$H(\var{pattern})\etc$</html>}\\
   \code{(raw \var{string} \etc)} & \var{string}$\etc$\\
@@ -875,12 +892,15 @@ HTML. The transformation, $H$, is described below:
 
 $E$ denotes the \code{html:encode} function.
 
+For the \code{cdata} tag, each occurrence of \code{]]>} in the concatenated
+strings is split across two CDATA sections so that it does not end the data.
+
 For the \code{html5} tag, if there is no \var{attr} with \code{lang} as its key,
 then $H$ acts as if the \var{attr} \code{(lang "en")} were specified.
 
 A \var{void-tag} is one of \code{area}, \code{base}, \code{br},
-\code{col}, \code{embed}, \code{hr}, \code{img},
-\code{input}, \code{keygen}, \code{link}, \code{menuitem},
+\code{col}, \code{command}, \code{embed}, \code{hr}, \code{img},
+\code{input}, \code{keygen}, \code{link},
 \code{meta}, \code{param}, \code{source}, \code{track}, or
 \code{wbr}. A \var{tag} is any other symbol.
 
@@ -922,7 +942,7 @@ The \code{html->bytevector} procedure calls \code{html->string} on
 \begin{pubevent}{<http-request>}
   \argrow{timestamp}{timestamp from \code{erlang:now}}
   \argrow{pid}{handler process}
-  \argrow{host}{the IP address of the client}
+  \argrow{host}{the IP address and port of the client}
   \argrow{method}{\code{<request>} method}
   \argrow{path}{\code{<request>} path}
   \argrow{header}{a JSON object}
